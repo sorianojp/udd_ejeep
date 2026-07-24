@@ -29,6 +29,8 @@ class FirebaseTrackingService extends ChangeNotifier {
   final Map<String, double> _userAccuraciesMeters = <String, double>{};
   final Map<String, DateTime> _userLocationUpdatedAt = <String, DateTime>{};
   final Map<String, bool> _driverFullStatuses = <String, bool>{};
+  final Map<String, _DriverEJeepDetails> _driverEJeepDetails =
+      <String, _DriverEJeepDetails>{};
   final Map<String, String> _userRoles = <String, String>{};
   final Map<String, _TrackedLocation> _visibleLocationCache =
       <String, _TrackedLocation>{};
@@ -275,12 +277,16 @@ class FirebaseTrackingService extends ChangeNotifier {
     _dataConnectionError = null;
     final nextUserNames = <String, String>{};
     final nextUserRoles = <String, String>{};
+    final nextDriverDetails = <String, _DriverEJeepDetails>{};
 
     for (final doc in snapshot.docs) {
       final data = doc.data();
       final role = _roleFromData(data);
       nextUserNames[doc.id] = _displayNameFromData(doc.id, data);
       nextUserRoles[doc.id] = role;
+      if (role == 'driver') {
+        nextDriverDetails[doc.id] = _driverEJeepDetailsFromData(data);
+      }
     }
 
     final ownUserId = _listeningUserId;
@@ -293,6 +299,9 @@ class FirebaseTrackingService extends ChangeNotifier {
     _userRoles
       ..clear()
       ..addAll(nextUserRoles);
+    _driverEJeepDetails
+      ..clear()
+      ..addAll(nextDriverDetails);
 
     if (ownUserId != null) {
       if (ownName != null) _userNames[ownUserId] = ownName;
@@ -338,7 +347,13 @@ class FirebaseTrackingService extends ChangeNotifier {
     required String fallbackRole,
   }) {
     _userNames[userId] = _displayNameFromData(userId, data);
-    _userRoles[userId] = _roleFromData(data, fallbackRole: fallbackRole);
+    final role = _roleFromData(data, fallbackRole: fallbackRole);
+    _userRoles[userId] = role;
+    if (role == 'driver') {
+      _driverEJeepDetails[userId] = _driverEJeepDetailsFromData(data);
+    } else {
+      _driverEJeepDetails.remove(userId);
+    }
   }
 
   void _rebuildUserIndexes() {
@@ -452,6 +467,16 @@ class FirebaseTrackingService extends ChangeNotifier {
         : userId;
   }
 
+  _DriverEJeepDetails _driverEJeepDetailsFromData(Map<String, dynamic>? data) {
+    return _DriverEJeepDetails(
+      name: data?['ejeepName']?.toString().trim() ?? '',
+      route: data?['ejeepRoute']?.toString().trim() ?? '',
+      dayRange: data?['ejeepDayRange']?.toString().trim() ?? '',
+      startTime: data?['ejeepStartTime']?.toString().trim() ?? '',
+      endTime: data?['ejeepEndTime']?.toString().trim() ?? '',
+    );
+  }
+
   String _roleFromData(
     Map<String, dynamic>? data, {
     String fallbackRole = 'student',
@@ -499,6 +524,7 @@ class FirebaseTrackingService extends ChangeNotifier {
     _userAccuraciesMeters.clear();
     _userLocationUpdatedAt.clear();
     _driverFullStatuses.clear();
+    _driverEJeepDetails.clear();
     _userLocations.clear();
     _visibleLocationCache.clear();
     _ownLocationCache = null;
@@ -911,6 +937,36 @@ class FirebaseTrackingService extends ChangeNotifier {
     return _userNames[userId] ?? userId;
   }
 
+  String driverEJeepNameFor(String userId) {
+    _ensureListening();
+    return _driverEJeepDetails[userId]?.name ?? '';
+  }
+
+  String driverEJeepRouteFor(String userId) {
+    _ensureListening();
+    return _driverEJeepDetails[userId]?.route ?? '';
+  }
+
+  String driverEJeepDayRangeFor(String userId) {
+    _ensureListening();
+    return _driverEJeepDetails[userId]?.dayRange ?? '';
+  }
+
+  String driverEJeepStartTimeFor(String userId) {
+    _ensureListening();
+    return _driverEJeepDetails[userId]?.startTime ?? '';
+  }
+
+  String driverEJeepEndTimeFor(String userId) {
+    _ensureListening();
+    return _driverEJeepDetails[userId]?.endTime ?? '';
+  }
+
+  String driverEJeepScheduleLabelFor(String userId) {
+    _ensureListening();
+    return _driverEJeepDetails[userId]?.scheduleLabel ?? '';
+  }
+
   double? getSpeedKmh(String userId) {
     _ensureListening();
     return _userSpeedsKmh[userId];
@@ -1095,5 +1151,35 @@ class _TrackedLocation {
       updatedAt: updatedAt,
       role: role,
     );
+  }
+}
+
+class _DriverEJeepDetails {
+  const _DriverEJeepDetails({
+    required this.name,
+    required this.route,
+    required this.dayRange,
+    required this.startTime,
+    required this.endTime,
+  });
+
+  final String name;
+  final String route;
+  final String dayRange;
+  final String startTime;
+  final String endTime;
+
+  String get timeRange {
+    if (startTime.isEmpty && endTime.isEmpty) return '';
+    if (endTime.isEmpty) return startTime;
+    if (startTime.isEmpty) return endTime;
+    return '$startTime - $endTime';
+  }
+
+  String get scheduleLabel {
+    final time = timeRange;
+    if (dayRange.isEmpty) return time;
+    if (time.isEmpty) return dayRange;
+    return '$dayRange • $time';
   }
 }

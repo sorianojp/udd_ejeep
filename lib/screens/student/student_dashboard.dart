@@ -17,6 +17,11 @@ import '../../widgets/tracking_diagnostics_sheet.dart';
 import '../../widgets/tracking_status_widgets.dart';
 
 const double _studentOverlayRadius = 18;
+const Size _studentOverlayButtonSize = Size(104, 40);
+const double _studentOverlayButtonIconSize = 16;
+const TextStyle _studentOverlayButtonTextStyle = TextStyle(
+  fontWeight: FontWeight.w700,
+);
 const Color _studentThemeColor = Color(0xFF212121);
 const Color _driverThemeColor = Color(0xFF05056A);
 
@@ -220,6 +225,12 @@ class _StudentDashboardState extends State<StudentDashboard>
     final followedDriverName = _followedDriverId == null
         ? null
         : trackingService.displayNameFor(_followedDriverId!);
+    final followedDriverEJeepName = _followedDriverId == null
+        ? ''
+        : trackingService.driverEJeepNameFor(_followedDriverId!);
+    final followedDriverEJeepRoute = _followedDriverId == null
+        ? ''
+        : trackingService.driverEJeepRouteFor(_followedDriverId!);
     final mapCenter =
         myLocation ??
         (driverLocations.isEmpty ? null : driverLocations.first.value);
@@ -248,14 +259,14 @@ class _StudentDashboardState extends State<StudentDashboard>
               ),
             ),
           IconButton(
+            icon: const Icon(Icons.route_outlined),
+            tooltip: 'EJeep schedules',
+            onPressed: () => context.push(AppRoutes.studentDrivers),
+          ),
+          IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: 'Account settings',
             onPressed: () => context.push(AppRoutes.accountSettings),
-          ),
-          IconButton(
-            icon: const Icon(Icons.event_note),
-            tooltip: 'EJeep schedule',
-            onPressed: () => context.push(AppRoutes.studentSchedules),
           ),
         ],
       ),
@@ -361,9 +372,15 @@ class _StudentDashboardState extends State<StudentDashboard>
                         ...driverLocations.map(
                           (driver) => Marker(
                             point: driver.value,
-                            width: 96,
-                            height: 96,
+                            width: 140,
+                            height: 126,
                             child: _DriverMapMarker(
+                              ejeepName: trackingService.driverEJeepNameFor(
+                                driver.key,
+                              ),
+                              ejeepRoute: trackingService.driverEJeepRouteFor(
+                                driver.key,
+                              ),
                               speedLabel: _speedLabel(
                                 trackingService.getSpeedKmh(driver.key),
                               ),
@@ -428,6 +445,8 @@ class _StudentDashboardState extends State<StudentDashboard>
                     top: 86,
                     child: _FollowingDriverBanner(
                       driverName: followedDriverName ?? 'Driver',
+                      ejeepName: followedDriverEJeepName,
+                      ejeepRoute: followedDriverEJeepRoute,
                       hasLiveLocation: followedDriverLocation != null,
                       onStop: _stopFollowingDriver,
                     ),
@@ -464,6 +483,8 @@ class _StudentDashboardState extends State<StudentDashboard>
 
 class _DriverMapMarker extends StatelessWidget {
   const _DriverMapMarker({
+    required this.ejeepName,
+    required this.ejeepRoute,
     required this.speedLabel,
     required this.isFull,
     required this.freshnessLabel,
@@ -471,6 +492,8 @@ class _DriverMapMarker extends StatelessWidget {
     required this.isFresh,
   });
 
+  final String ejeepName;
+  final String ejeepRoute;
   final String speedLabel;
   final bool isFull;
   final String freshnessLabel;
@@ -491,6 +514,34 @@ class _DriverMapMarker extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.directions_bus, color: color, size: isFollowed ? 46 : 40),
+          if (_ejeepLabel.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 130),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: color.withValues(alpha: 0.35)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    _ejeepLabel,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -548,6 +599,13 @@ class _DriverMapMarker extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String get _ejeepLabel {
+    return [
+      if (ejeepName.isNotEmpty) ejeepName,
+      if (ejeepRoute.isNotEmpty) ejeepRoute,
+    ].join(' • ');
   }
 }
 
@@ -730,12 +788,12 @@ class _StudentMapControls extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             FilledButton.icon(
-              style: isSharing
-                  ? FilledButton.styleFrom(
-                      backgroundColor: Colors.red,
-                      foregroundColor: Colors.white,
-                    )
-                  : null,
+              style: FilledButton.styleFrom(
+                fixedSize: _studentOverlayButtonSize,
+                padding: EdgeInsets.zero,
+                backgroundColor: isSharing ? Colors.red : null,
+                foregroundColor: isSharing ? Colors.white : null,
+              ),
               onPressed: isStarting ? null : onToggleSharing,
               icon: isStarting
                   ? const SizedBox(
@@ -744,10 +802,15 @@ class _StudentMapControls extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : Icon(
-                      isSharing ? Icons.location_disabled : Icons.my_location,
-                      size: 18,
+                      isSharing
+                          ? Icons.stop_circle_outlined
+                          : Icons.my_location,
+                      size: _studentOverlayButtonIconSize,
                     ),
-              label: Text(isSharing ? 'Stop' : 'Share'),
+              label: Text(
+                isSharing ? 'Stop' : 'Share',
+                style: _studentOverlayButtonTextStyle,
+              ),
             ),
           ],
         ),
@@ -823,6 +886,20 @@ class _DriversBottomSheetState extends State<_DriversBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final liveDriverCount = widget.driverIds
+        .where(
+          (driverId) => widget.trackingService.getLocation(driverId) != null,
+        )
+        .length;
+    final fullDriverCount = widget.driverIds
+        .where(widget.trackingService.isDriverFull)
+        .length;
+    final driverSummary = [
+      '$liveDriverCount live',
+      '${widget.driverIds.length} total',
+      if (fullDriverCount > 0) '$fullDriverCount full',
+    ].join(' • ');
+
     return DraggableScrollableSheet(
       controller: _sheetController,
       initialChildSize: _defaultSize,
@@ -862,6 +939,19 @@ class _DriversBottomSheetState extends State<_DriversBottomSheet> {
                     padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
                     child: Row(
                       children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: _driverThemeColor.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.directions_bus,
+                            color: _driverThemeColor,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -874,10 +964,7 @@ class _DriversBottomSheetState extends State<_DriversBottomSheet> {
                                 ),
                               ),
                               Text(
-                                widget.liveDataStatusMessage ??
-                                    (_isExpanded
-                                        ? 'Tap to collapse'
-                                        : 'Tap to expand'),
+                                widget.liveDataStatusMessage ?? driverSummary,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -888,11 +975,26 @@ class _DriversBottomSheetState extends State<_DriversBottomSheet> {
                             ],
                           ),
                         ),
-                        Text(
-                          '${widget.driverIds.length}',
-                          style: TextStyle(
-                            color: Colors.grey.shade700,
-                            fontWeight: FontWeight.bold,
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: _driverThemeColor.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: _driverThemeColor.withValues(alpha: 0.14),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            child: Text(
+                              '$liveDriverCount',
+                              style: const TextStyle(
+                                color: _driverThemeColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -913,21 +1015,37 @@ class _DriversBottomSheetState extends State<_DriversBottomSheet> {
                         controller: scrollController,
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         children: [
-                          Center(
-                            child: Text(
-                              widget.liveDataStatusMessage ??
-                                  'No drivers available yet.',
-                              textAlign: TextAlign.center,
+                          const SizedBox(height: 18),
+                          Icon(
+                            Icons.directions_bus_filled_outlined,
+                            color: Colors.grey.shade400,
+                            size: 42,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'No drivers available yet.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.grey.shade800,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
+                          if (widget.liveDataStatusMessage != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              widget.liveDataStatusMessage!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.grey.shade600),
+                            ),
+                          ],
                         ],
                       )
                     : ListView.separated(
                         controller: scrollController,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
                         itemCount: widget.driverIds.length,
                         separatorBuilder: (context, index) =>
-                            const Divider(height: 1),
+                            const SizedBox(height: 10),
                         itemBuilder: (context, index) {
                           final driverId = widget.driverIds[index];
                           final driverLocation = widget.trackingService
@@ -941,61 +1059,36 @@ class _DriversBottomSheetState extends State<_DriversBottomSheet> {
                           final isFull = widget.trackingService.isDriverFull(
                             driverId,
                           );
+                          final ejeepName = widget.trackingService
+                              .driverEJeepNameFor(driverId);
+                          final ejeepRoute = widget.trackingService
+                              .driverEJeepRouteFor(driverId);
+                          final ejeepSchedule = widget.trackingService
+                              .driverEJeepScheduleLabelFor(driverId);
 
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            enabled: driverLocation != null,
-                            onTap: driverLocation == null
+                          return _DriverOnlineTile(
+                            driverName: widget.trackingService.displayNameFor(
+                              driverId,
+                            ),
+                            ejeepName: ejeepName,
+                            ejeepRoute: ejeepRoute,
+                            scheduleLabel: ejeepSchedule,
+                            distanceLabel: widget.distanceLabel(
+                              widget.myLocation,
+                              driverLocation,
+                            ),
+                            speedLabel: widget.speedLabel(driverSpeedKmh),
+                            freshnessLabel: freshnessLabel,
+                            isFollowed: driverId == widget.followedDriverId,
+                            isFull: isFull,
+                            isFresh: isFresh,
+                            hasLocation: driverLocation != null,
+                            onFollow: driverLocation == null
                                 ? null
                                 : () => widget.onFollowDriver(
                                     driverId,
                                     driverLocation,
                                   ),
-                            leading: Icon(
-                              isFull ? Icons.event_seat : Icons.directions_bus,
-                              color: driverId == widget.followedDriverId
-                                  ? Colors.orange
-                                  : isFull
-                                  ? Colors.red
-                                  : isFresh
-                                  ? _driverThemeColor
-                                  : Colors.grey,
-                            ),
-                            title: Text(
-                              widget.trackingService.displayNameFor(driverId),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              '${widget.distanceLabel(widget.myLocation, driverLocation)} • ${widget.speedLabel(driverSpeedKmh)} • $freshnessLabel',
-                            ),
-                            trailing: isFull
-                                ? DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: Colors.red.withValues(
-                                          alpha: 0.28,
-                                        ),
-                                      ),
-                                    ),
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 5,
-                                      ),
-                                      child: Text(
-                                        'Full',
-                                        style: TextStyle(
-                                          color: Colors.red,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : null,
                           );
                         },
                       ),
@@ -1008,14 +1101,297 @@ class _DriversBottomSheetState extends State<_DriversBottomSheet> {
   }
 }
 
+class _DriverOnlineTile extends StatelessWidget {
+  const _DriverOnlineTile({
+    required this.driverName,
+    required this.ejeepName,
+    required this.ejeepRoute,
+    required this.scheduleLabel,
+    required this.distanceLabel,
+    required this.speedLabel,
+    required this.freshnessLabel,
+    required this.isFollowed,
+    required this.isFull,
+    required this.isFresh,
+    required this.hasLocation,
+    required this.onFollow,
+  });
+
+  final String driverName;
+  final String ejeepName;
+  final String ejeepRoute;
+  final String scheduleLabel;
+  final String distanceLabel;
+  final String speedLabel;
+  final String freshnessLabel;
+  final bool isFollowed;
+  final bool isFull;
+  final bool isFresh;
+  final bool hasLocation;
+  final VoidCallback? onFollow;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _statusColor;
+    final cardColor = isFollowed
+        ? Colors.orange.withValues(alpha: 0.08)
+        : hasLocation
+        ? _driverThemeColor.withValues(alpha: 0.035)
+        : Colors.grey.withValues(alpha: 0.08);
+    final header = [
+      driverName,
+      if (ejeepName.isNotEmpty) ejeepName,
+      if (ejeepRoute.isNotEmpty) ejeepRoute,
+    ].join(' • ');
+
+    return Opacity(
+      opacity: hasLocation ? 1 : 0.72,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.2)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(
+                    isFull ? Icons.event_seat : Icons.directions_bus,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              header,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _DriverStatusBadge(label: _statusLabel, color: color),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _DriverMetricPill(
+                            icon: Icons.near_me,
+                            label: _distanceChipLabel,
+                            color: color,
+                          ),
+                          _DriverMetricPill(
+                            icon: Icons.speed,
+                            label: speedLabel,
+                            color: color,
+                          ),
+                          _DriverMetricPill(
+                            icon: Icons.update,
+                            label: freshnessLabel.replaceFirst('Updated ', ''),
+                            color: color,
+                          ),
+                        ],
+                      ),
+                      if (scheduleLabel.isNotEmpty) ...[
+                        const SizedBox(height: 9),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.schedule,
+                              size: 15,
+                              color: Colors.grey.shade700,
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                scheduleLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.grey.shade700,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: color,
+                            foregroundColor: Colors.white,
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          onPressed: onFollow,
+                          icon: Icon(
+                            isFollowed ? Icons.navigation : Icons.near_me,
+                            size: 16,
+                          ),
+                          label: Text(isFollowed ? 'Following' : 'Follow'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Color get _statusColor {
+    if (isFull) return Colors.red;
+    if (isFollowed) return Colors.orange;
+    if (!hasLocation || !isFresh) return Colors.grey;
+    return _driverThemeColor;
+  }
+
+  String get _statusLabel {
+    if (isFull) return 'Full';
+    if (isFollowed) return 'Following';
+    if (!hasLocation) return 'Offline';
+    if (!isFresh) return 'Stale';
+    return 'Live';
+  }
+
+  String get _distanceChipLabel {
+    if (distanceLabel == 'Start sharing to calculate distance') {
+      return 'Share for distance';
+    }
+    if (distanceLabel == 'Location unavailable') {
+      return 'No location';
+    }
+    return distanceLabel;
+  }
+}
+
+class _DriverStatusBadge extends StatelessWidget {
+  const _DriverStatusBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.24)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DriverMetricPill extends StatelessWidget {
+  const _DriverMetricPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.13)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 170),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.grey.shade800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FollowingDriverBanner extends StatelessWidget {
   const _FollowingDriverBanner({
     required this.driverName,
+    required this.ejeepName,
+    required this.ejeepRoute,
     required this.hasLiveLocation,
     required this.onStop,
   });
 
   final String driverName;
+  final String ejeepName;
+  final String ejeepRoute;
   final bool hasLiveLocation;
   final VoidCallback onStop;
 
@@ -1044,19 +1420,56 @@ class _FollowingDriverBanner extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                hasLiveLocation
-                    ? 'Following $driverName'
-                    : 'Waiting for $driverName location',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    hasLiveLocation ? 'Following' : 'Waiting for location',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _driverLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-            TextButton(onPressed: onStop, child: const Text('Stop')),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+                fixedSize: _studentOverlayButtonSize,
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: onStop,
+              icon: const Icon(
+                Icons.stop_circle_outlined,
+                size: _studentOverlayButtonIconSize,
+              ),
+              label: const Text('Stop', style: _studentOverlayButtonTextStyle),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  String get _driverLabel {
+    return [
+      driverName,
+      if (ejeepName.isNotEmpty) ejeepName,
+      if (ejeepRoute.isNotEmpty) ejeepRoute,
+    ].join(' • ');
   }
 }

@@ -6,9 +6,10 @@ import '../../core/app_routes.dart';
 import '../../services/firebase_auth_service.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/app_text_field.dart';
+import 'driver_form_controls.dart';
 
-const Color _adminThemeColor = Color(0xFF1A237E);
-const Color _driverThemeColor = Color(0xFF05056A);
+const Color _adminThemeColor = adminThemeColor;
+const Color _driverThemeColor = driverThemeColor;
 
 class AdminCreateDriverScreen extends StatefulWidget {
   const AdminCreateDriverScreen({super.key});
@@ -23,6 +24,13 @@ class _AdminCreateDriverScreenState extends State<AdminCreateDriverScreen> {
   final TextEditingController _driverEmailController = TextEditingController();
   final TextEditingController _driverPasswordController =
       TextEditingController();
+  final TextEditingController _ejeepNameController = TextEditingController();
+  final TextEditingController _ejeepRouteController = TextEditingController();
+  final TextEditingController _ejeepStartTimeController =
+      TextEditingController();
+  final TextEditingController _ejeepEndTimeController = TextEditingController();
+  String? _selectedFromDay;
+  String? _selectedToDay;
   bool _isCreatingDriver = false;
   String? _driverFormMessage;
 
@@ -31,17 +39,46 @@ class _AdminCreateDriverScreenState extends State<AdminCreateDriverScreen> {
     _driverNameController.dispose();
     _driverEmailController.dispose();
     _driverPasswordController.dispose();
+    _ejeepNameController.dispose();
+    _ejeepRouteController.dispose();
+    _ejeepStartTimeController.dispose();
+    _ejeepEndTimeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickTime(TextEditingController controller) async {
+    final selectedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+    if (selectedTime == null || !mounted) return;
+
+    setState(() {
+      controller.text = selectedTime.format(context);
+    });
   }
 
   Future<void> _createDriver(FirebaseAuthService authService) async {
     final name = _driverNameController.text.trim();
     final email = _driverEmailController.text.trim();
     final password = _driverPasswordController.text;
+    final ejeepName = _ejeepNameController.text.trim();
+    final ejeepRoute = _ejeepRouteController.text.trim();
+    final ejeepDayRange = driverDayRangeLabel(_selectedFromDay, _selectedToDay);
+    final ejeepStartTime = _ejeepStartTimeController.text.trim();
+    final ejeepEndTime = _ejeepEndTimeController.text.trim();
 
-    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+    if (name.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty ||
+        ejeepName.isEmpty ||
+        ejeepRoute.isEmpty ||
+        ejeepDayRange.isEmpty ||
+        ejeepStartTime.isEmpty ||
+        ejeepEndTime.isEmpty) {
       setState(() {
-        _driverFormMessage = 'Driver name, email, and password are required.';
+        _driverFormMessage =
+            'Driver account, eJeep, route, day range, and time range are required.';
       });
       return;
     }
@@ -55,6 +92,11 @@ class _AdminCreateDriverScreenState extends State<AdminCreateDriverScreen> {
       email: email,
       password: password,
       name: name,
+      ejeepName: ejeepName,
+      ejeepRoute: ejeepRoute,
+      ejeepDayRange: ejeepDayRange,
+      ejeepStartTime: ejeepStartTime,
+      ejeepEndTime: ejeepEndTime,
     );
 
     if (!mounted) return;
@@ -70,6 +112,14 @@ class _AdminCreateDriverScreenState extends State<AdminCreateDriverScreen> {
       _driverNameController.clear();
       _driverEmailController.clear();
       _driverPasswordController.clear();
+      _ejeepNameController.clear();
+      _ejeepRouteController.clear();
+      _ejeepStartTimeController.clear();
+      _ejeepEndTimeController.clear();
+      setState(() {
+        _selectedFromDay = null;
+        _selectedToDay = null;
+      });
     }
   }
 
@@ -157,6 +207,83 @@ class _AdminCreateDriverScreenState extends State<AdminCreateDriverScreen> {
                   label: 'Temporary password',
                   hint: 'Enter temporary password',
                   icon: Icons.lock_outline_rounded,
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'EJeep Details',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _ejeepNameController,
+                  label: 'EJeep name',
+                  hint: 'EJeep 01',
+                  icon: Icons.directions_bus,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _ejeepRouteController,
+                  label: 'Route',
+                  hint: 'Campus to Downtown',
+                  icon: Icons.route,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedFromDay,
+                  decoration: driverInputDecoration(
+                    label: 'From',
+                    icon: Icons.calendar_today,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  items: driverDayOptions
+                      .map(
+                        (day) => DropdownMenuItem<String>(
+                          value: day,
+                          child: Text(day),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedFromDay = value;
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedToDay,
+                  decoration: driverInputDecoration(
+                    label: 'To',
+                    icon: Icons.calendar_today,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  items: driverDayOptions
+                      .map(
+                        (day) => DropdownMenuItem<String>(
+                          value: day,
+                          child: Text(day),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedToDay = value;
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+                TimeSelectField(
+                  label: 'Start time',
+                  value: _ejeepStartTimeController.text,
+                  onTap: () => _pickTime(_ejeepStartTimeController),
+                ),
+                const SizedBox(height: 12),
+                TimeSelectField(
+                  label: 'End time',
+                  value: _ejeepEndTimeController.text,
+                  onTap: () => _pickTime(_ejeepEndTimeController),
                 ),
                 const SizedBox(height: 12),
                 if (_driverFormMessage != null)

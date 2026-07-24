@@ -231,6 +231,8 @@ class _DriverDashboardState extends State<DriverDashboard>
     final myLocation = trackingService.getLocation(user.id);
     final speedKmh = trackingService.getSpeedKmh(user.id);
     final isEjeepFull = trackingService.isDriverFull(user.id);
+    final ejeepName = trackingService.driverEJeepNameFor(user.id);
+    final ejeepRoute = trackingService.driverEJeepRouteFor(user.id);
     final isSharing = trackingService.isSharingLocation(user.id);
     final isStarting = trackingService.isStartingLocationStream;
     final locationError = trackingService.locationError;
@@ -321,6 +323,8 @@ class _DriverDashboardState extends State<DriverDashboard>
                   top: 12,
                   child: _DriverMapControls(
                     driverName: user.name,
+                    ejeepName: ejeepName,
+                    ejeepRoute: ejeepRoute,
                     speedLabel: _speedLabel(speedKmh),
                     statusLabel: statusLabel,
                     statusIcon: statusIcon,
@@ -436,6 +440,8 @@ class _DriverDashboardState extends State<DriverDashboard>
                   top: 12,
                   child: _DriverMapControls(
                     driverName: user.name,
+                    ejeepName: ejeepName,
+                    ejeepRoute: ejeepRoute,
                     speedLabel: _speedLabel(speedKmh),
                     statusLabel: statusLabel,
                     statusIcon: statusIcon,
@@ -500,6 +506,8 @@ class _DriverDashboardState extends State<DriverDashboard>
 class _DriverMapControls extends StatelessWidget {
   const _DriverMapControls({
     required this.driverName,
+    required this.ejeepName,
+    required this.ejeepRoute,
     required this.speedLabel,
     required this.statusLabel,
     required this.statusIcon,
@@ -510,6 +518,8 @@ class _DriverMapControls extends StatelessWidget {
   });
 
   final String driverName;
+  final String ejeepName;
+  final String ejeepRoute;
   final String speedLabel;
   final String statusLabel;
   final IconData statusIcon;
@@ -553,6 +563,19 @@ class _DriverMapControls extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
+                      if (_ejeepDetails.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          _ejeepDetails,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 5),
                       TrackingStatusPill(
                         label: statusLabel,
@@ -619,6 +642,13 @@ class _DriverMapControls extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  String get _ejeepDetails {
+    return [
+      if (ejeepName.isNotEmpty) ejeepName,
+      if (ejeepRoute.isNotEmpty) ejeepRoute,
+    ].join(' • ');
   }
 }
 
@@ -687,6 +717,17 @@ class _StudentClustersBottomSheetState
 
   @override
   Widget build(BuildContext context) {
+    final waitingCount = widget.clusters.fold<int>(
+      0,
+      (total, cluster) => total + cluster.count,
+    );
+    final areaLabel = widget.clusters.length == 1
+        ? '1 area'
+        : '${widget.clusters.length} areas';
+    final waitingSummary = waitingCount == 0
+        ? 'No students waiting'
+        : '$waitingCount waiting • $areaLabel';
+
     return DraggableScrollableSheet(
       controller: _sheetController,
       initialChildSize: _defaultSize,
@@ -726,6 +767,19 @@ class _StudentClustersBottomSheetState
                     padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
                     child: Row(
                       children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: _studentThemeColor.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.person_pin_circle,
+                            color: _studentThemeColor,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -738,10 +792,7 @@ class _StudentClustersBottomSheetState
                                 ),
                               ),
                               Text(
-                                widget.liveDataStatusMessage ??
-                                    (_isExpanded
-                                        ? 'Tap to collapse'
-                                        : 'Tap to expand'),
+                                widget.liveDataStatusMessage ?? waitingSummary,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -752,11 +803,26 @@ class _StudentClustersBottomSheetState
                             ],
                           ),
                         ),
-                        Text(
-                          '${widget.clusters.fold<int>(0, (total, cluster) => total + cluster.count)}',
-                          style: TextStyle(
-                            color: Colors.grey.shade700,
-                            fontWeight: FontWeight.bold,
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: _studentThemeColor.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: _studentThemeColor.withValues(alpha: 0.14),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            child: Text(
+                              '$waitingCount',
+                              style: const TextStyle(
+                                color: _studentThemeColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -777,41 +843,54 @@ class _StudentClustersBottomSheetState
                         controller: scrollController,
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         children: [
-                          Center(
-                            child: Text(
-                              widget.liveDataStatusMessage ??
-                                  'No students sharing location.',
-                              textAlign: TextAlign.center,
+                          const SizedBox(height: 18),
+                          Icon(
+                            Icons.person_pin_circle_outlined,
+                            color: Colors.grey.shade400,
+                            size: 42,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'No students sharing location.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.grey.shade800,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
+                          if (widget.liveDataStatusMessage != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              widget.liveDataStatusMessage!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.grey.shade600),
+                            ),
+                          ],
                         ],
                       )
                     : ListView.separated(
                         controller: scrollController,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
                         itemCount: widget.clusters.length,
                         separatorBuilder: (context, index) =>
-                            const Divider(height: 1),
+                            const SizedBox(height: 10),
                         itemBuilder: (context, index) {
                           final cluster = widget.clusters[index];
-                          final title = cluster.count == 1
-                              ? '1 student Waiting'
-                              : '${cluster.count} students Waiting';
                           final isFresh = widget.trackingService
                               .isFreshUpdatedAt(cluster.updatedAt);
+                          final freshnessLabel = widget.trackingService
+                              .freshnessLabelFor(cluster.updatedAt);
+                          final distanceLabel = widget.distanceLabel(
+                            widget.driverLocation,
+                            cluster.center,
+                          );
 
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            onTap: () => widget.onTapCluster(cluster),
-                            leading: Icon(
-                              Icons.person_pin_circle,
-                              color: isFresh ? _studentThemeColor : Colors.grey,
-                            ),
-                            title: Text(title),
-                            subtitle: Text(
-                              '${widget.distanceLabel(widget.driverLocation, cluster.center)} • ${widget.trackingService.freshnessLabelFor(cluster.updatedAt)}',
-                            ),
+                          return _StudentWaitingTile(
+                            count: cluster.count,
+                            distanceLabel: distanceLabel,
+                            freshnessLabel: freshnessLabel,
+                            isFresh: isFresh,
+                            onView: () => widget.onTapCluster(cluster),
                           );
                         },
                       ),
@@ -820,6 +899,206 @@ class _StudentClustersBottomSheetState
           ),
         );
       },
+    );
+  }
+}
+
+class _StudentWaitingTile extends StatelessWidget {
+  const _StudentWaitingTile({
+    required this.count,
+    required this.distanceLabel,
+    required this.freshnessLabel,
+    required this.isFresh,
+    required this.onView,
+  });
+
+  final int count;
+  final String distanceLabel;
+  final String freshnessLabel;
+  final bool isFresh;
+  final VoidCallback onView;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isFresh ? _studentThemeColor : Colors.grey;
+    final title = count == 1 ? '1 Student Waiting' : '$count Students Waiting';
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      child: Ink(
+        decoration: BoxDecoration(
+          color: isFresh
+              ? _studentThemeColor.withValues(alpha: 0.035)
+              : Colors.grey.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(Icons.person_pin_circle, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _WaitingStatusBadge(
+                          label: isFresh ? 'Live' : 'Stale',
+                          color: color,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 9),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _WaitingMetricPill(
+                          icon: Icons.near_me,
+                          label: distanceLabel,
+                          color: color,
+                        ),
+                        _WaitingMetricPill(
+                          icon: Icons.update,
+                          label: freshnessLabel.replaceFirst('Updated ', ''),
+                          color: color,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: color,
+                          foregroundColor: Colors.white,
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        onPressed: onView,
+                        icon: const Icon(Icons.center_focus_strong, size: 16),
+                        label: const Text(
+                          'View',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WaitingStatusBadge extends StatelessWidget {
+  const _WaitingStatusBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.24)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WaitingMetricPill extends StatelessWidget {
+  const _WaitingMetricPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.13)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 180),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.grey.shade800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

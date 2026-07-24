@@ -173,6 +173,11 @@ class FirebaseAuthService extends ChangeNotifier {
     required String email,
     required String password,
     required String name,
+    required String ejeepName,
+    required String ejeepRoute,
+    required String ejeepDayRange,
+    required String ejeepStartTime,
+    required String ejeepEndTime,
   }) async {
     _lastError = null;
 
@@ -202,6 +207,11 @@ class FirebaseAuthService extends ChangeNotifier {
         email: email,
         name: name,
         role: UserRole.driver,
+        ejeepName: ejeepName,
+        ejeepRoute: ejeepRoute,
+        ejeepDayRange: ejeepDayRange,
+        ejeepStartTime: ejeepStartTime,
+        ejeepEndTime: ejeepEndTime,
       );
 
       await _writeProfile(profile);
@@ -236,6 +246,46 @@ class FirebaseAuthService extends ChangeNotifier {
           _debugAuthError('cleanupTemporaryFirebaseApp', error, stackTrace);
         }
       }
+    }
+  }
+
+  Future<bool> updateDriverProfile({
+    required String driverId,
+    required String name,
+    required String ejeepName,
+    required String ejeepRoute,
+    required String ejeepDayRange,
+    required String ejeepStartTime,
+    required String ejeepEndTime,
+  }) async {
+    _lastError = null;
+
+    if (_currentUser?.role != UserRole.admin) {
+      _lastError = 'Only admins can edit driver accounts.';
+      return false;
+    }
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(driverId)
+          .update({
+            'name': name,
+            'ejeepName': ejeepName,
+            'ejeepRoute': ejeepRoute,
+            'ejeepDayRange': ejeepDayRange,
+            'ejeepStartTime': ejeepStartTime,
+            'ejeepEndTime': ejeepEndTime,
+          });
+      return true;
+    } on FirebaseException catch (error, stackTrace) {
+      _debugAuthError('updateDriverProfile', error, stackTrace);
+      _lastError = error.message ?? error.code;
+      return false;
+    } catch (error, stackTrace) {
+      _debugAuthError('updateDriverProfile', error, stackTrace);
+      _lastError = error.toString();
+      return false;
     }
   }
 

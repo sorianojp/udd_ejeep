@@ -112,6 +112,9 @@ class _AdminMapScreenState extends State<AdminMapScreen>
                 markers: liveUsers.map((entry) {
                   final isDriver = trackingService.isDriver(entry.key);
                   final displayName = trackingService.displayNameFor(entry.key);
+                  final ejeepName = isDriver
+                      ? trackingService.driverEJeepNameFor(entry.key)
+                      : '';
                   final isFresh = trackingService.isLocationFresh(entry.key);
                   final freshnessLabel = trackingService
                       .locationFreshnessLabel(entry.key)
@@ -122,7 +125,7 @@ class _AdminMapScreenState extends State<AdminMapScreen>
                     width: 112,
                     height: 104,
                     child: _AdminUserMarker(
-                      displayName: displayName,
+                      displayName: ejeepName.isEmpty ? displayName : ejeepName,
                       freshnessLabel: freshnessLabel,
                       isDriver: isDriver,
                       isFresh: isFresh,
@@ -459,6 +462,27 @@ class _AdminLiveUsersBottomSheetState
                           final accuracyLabel = accuracy == null
                               ? 'Accuracy unavailable'
                               : '${accuracy.round()} m accuracy';
+                          final ejeepName = isDriver
+                              ? widget.trackingService.driverEJeepNameFor(
+                                  entry.key,
+                                )
+                              : '';
+                          final ejeepRoute = isDriver
+                              ? widget.trackingService.driverEJeepRouteFor(
+                                  entry.key,
+                                )
+                              : '';
+                          final ejeepSchedule = isDriver
+                              ? widget.trackingService
+                                    .driverEJeepScheduleLabelFor(entry.key)
+                              : '';
+                          final ejeepDetails = [
+                            if (ejeepRoute.isNotEmpty) ejeepRoute,
+                            if (ejeepSchedule.isNotEmpty) ejeepSchedule,
+                          ].join(' • ');
+                          final isFull =
+                              isDriver &&
+                              widget.trackingService.isDriverFull(entry.key);
 
                           return ListTile(
                             dense: true,
@@ -466,18 +490,57 @@ class _AdminLiveUsersBottomSheetState
                             onTap: () => widget.onTapUser(entry.value),
                             leading: Icon(
                               isDriver
-                                  ? Icons.directions_bus
+                                  ? isFull
+                                        ? Icons.event_seat
+                                        : Icons.directions_bus
                                   : Icons.person_pin_circle,
-                              color: color,
+                              color: isFull ? Colors.red : color,
                             ),
                             title: Text(
-                              widget.trackingService.displayNameFor(entry.key),
+                              ejeepName.isEmpty
+                                  ? widget.trackingService.displayNameFor(
+                                      entry.key,
+                                    )
+                                  : '${widget.trackingService.displayNameFor(entry.key)} • $ejeepName',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             subtitle: Text(
-                              '${isDriver ? 'Driver' : 'Student'} • $accuracyLabel • ${widget.trackingService.locationFreshnessLabel(entry.key)}',
+                              [
+                                isDriver ? 'Driver' : 'Student',
+                                accuracyLabel,
+                                widget.trackingService.locationFreshnessLabel(
+                                  entry.key,
+                                ),
+                                if (ejeepDetails.isNotEmpty) ejeepDetails,
+                              ].join(' • '),
                             ),
+                            trailing: isFull
+                                ? DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: Colors.red.withValues(
+                                          alpha: 0.28,
+                                        ),
+                                      ),
+                                    ),
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 5,
+                                      ),
+                                      child: Text(
+                                        'Full',
+                                        style: TextStyle(
+                                          color: Colors.red,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : null,
                           );
                         },
                       ),

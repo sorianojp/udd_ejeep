@@ -5,12 +5,12 @@ import '../screens/account/account_settings_screen.dart';
 import '../screens/account/delete_account_screen.dart';
 import '../screens/about/about_app_screen.dart';
 import '../screens/student/student_dashboard.dart';
-import '../screens/student/student_schedule_screen.dart';
+import '../screens/student/student_driver_list_screen.dart';
 import '../screens/driver/driver_dashboard.dart';
 import '../screens/admin/admin_dashboard.dart';
 import '../screens/admin/admin_create_driver_screen.dart';
+import '../screens/admin/admin_edit_driver_screen.dart';
 import '../screens/admin/admin_map_screen.dart';
-import '../screens/admin/admin_schedule_screen.dart';
 import '../screens/splash/splash_screen.dart';
 import '../services/firebase_auth_service.dart';
 import '../models/user_model.dart';
@@ -76,8 +76,8 @@ GoRouter createRouter(FirebaseAuthService authService) {
         builder: (context, state) => const StudentDashboard(),
       ),
       GoRoute(
-        path: AppRoutes.studentSchedules,
-        builder: (context, state) => const StudentScheduleScreen(),
+        path: AppRoutes.studentDrivers,
+        builder: (context, state) => const StudentDriverListScreen(),
       ),
       GoRoute(
         path: AppRoutes.driver,
@@ -96,8 +96,8 @@ GoRouter createRouter(FirebaseAuthService authService) {
         builder: (context, state) => const AdminCreateDriverScreen(),
       ),
       GoRoute(
-        path: AppRoutes.adminSchedules,
-        builder: (context, state) => const AdminScheduleScreen(),
+        path: AppRoutes.adminEditDrivers,
+        builder: (context, state) => const AdminEditDriverScreen(),
       ),
     ],
   );

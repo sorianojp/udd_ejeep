@@ -15,10 +15,34 @@ service cloud.firestore {
     }
 
     function validProfile(data) {
-      return data.keys().hasOnly(['email', 'name', 'role'])
+      return data.keys().hasOnly([
+          'email',
+          'name',
+          'role',
+          'ejeepName',
+          'ejeepRoute',
+          'ejeepDayRange',
+          'ejeepStartTime',
+          'ejeepEndTime'
+        ])
         && data.email is string
         && data.name is string
-        && validRole(data.role);
+        && validRole(data.role)
+        && (!data.keys().hasAny(['ejeepName']) || data.ejeepName is string)
+        && (!data.keys().hasAny(['ejeepRoute']) || data.ejeepRoute is string)
+        && (!data.keys().hasAny(['ejeepDayRange']) || data.ejeepDayRange is string)
+        && (!data.keys().hasAny(['ejeepStartTime']) || data.ejeepStartTime is string)
+        && (!data.keys().hasAny(['ejeepEndTime']) || data.ejeepEndTime is string)
+        && (
+          data.role == 'driver'
+          || (
+            (!data.keys().hasAny(['ejeepName']) || data.ejeepName == '')
+            && (!data.keys().hasAny(['ejeepRoute']) || data.ejeepRoute == '')
+            && (!data.keys().hasAny(['ejeepDayRange']) || data.ejeepDayRange == '')
+            && (!data.keys().hasAny(['ejeepStartTime']) || data.ejeepStartTime == '')
+            && (!data.keys().hasAny(['ejeepEndTime']) || data.ejeepEndTime == '')
+          )
+        );
     }
 
     function userExists(userId) {
@@ -60,38 +84,6 @@ service cloud.firestore {
         && (!data.keys().hasAny(['isFull']) || (data.role == 'driver' && data.isFull is bool));
     }
 
-    function validSchedule(data) {
-      return data.keys().hasOnly([
-          'ejeepName',
-          'route',
-          'dayRange',
-          'startTime',
-          'endTime',
-          'day',
-          'departureTime',
-          'isActive',
-          'notes',
-          'createdAt',
-          'updatedAt'
-        ])
-        && data.keys().hasAll(['ejeepName', 'route', 'isActive'])
-        && (
-          data.keys().hasAll(['dayRange', 'startTime', 'endTime'])
-          || data.keys().hasAll(['day', 'departureTime'])
-        )
-        && data.ejeepName is string
-        && data.route is string
-        && data.isActive is bool
-        && (!data.keys().hasAny(['dayRange']) || data.dayRange is string)
-        && (!data.keys().hasAny(['startTime']) || data.startTime is string)
-        && (!data.keys().hasAny(['endTime']) || data.endTime is string)
-        && (!data.keys().hasAny(['day']) || data.day is string)
-        && (!data.keys().hasAny(['departureTime']) || data.departureTime is string)
-        && (!data.keys().hasAny(['notes']) || data.notes is string)
-        && (!data.keys().hasAny(['createdAt']) || data.createdAt is timestamp)
-        && (!data.keys().hasAny(['updatedAt']) || data.updatedAt is timestamp);
-    }
-
     match /users/{userId} {
       allow read: if signedIn()
         && (
@@ -112,14 +104,49 @@ service cloud.firestore {
         signedIn()
         && isAdmin(request.auth.uid)
         && request.resource.data.role == 'driver'
+        && request.resource.data.keys().hasAll([
+          'ejeepName',
+          'ejeepRoute',
+          'ejeepDayRange',
+          'ejeepStartTime',
+          'ejeepEndTime'
+        ])
         && validProfile(request.resource.data)
       );
 
       allow update: if isOwnDoc(userId)
-        && request.resource.data.keys().hasOnly(['email', 'name', 'role'])
+        && request.resource.data.keys().hasOnly([
+          'email',
+          'name',
+          'role',
+          'ejeepName',
+          'ejeepRoute',
+          'ejeepDayRange',
+          'ejeepStartTime',
+          'ejeepEndTime'
+        ])
         && request.resource.data.email == resource.data.email
         && request.resource.data.role == resource.data.role
-        && validRole(request.resource.data.role);
+        && validRole(request.resource.data.role)
+        && (!resource.data.keys().hasAny(['ejeepName']) || request.resource.data.ejeepName == resource.data.ejeepName)
+        && (!resource.data.keys().hasAny(['ejeepRoute']) || request.resource.data.ejeepRoute == resource.data.ejeepRoute)
+        && (!resource.data.keys().hasAny(['ejeepDayRange']) || request.resource.data.ejeepDayRange == resource.data.ejeepDayRange)
+        && (!resource.data.keys().hasAny(['ejeepStartTime']) || request.resource.data.ejeepStartTime == resource.data.ejeepStartTime)
+        && (!resource.data.keys().hasAny(['ejeepEndTime']) || request.resource.data.ejeepEndTime == resource.data.ejeepEndTime);
+
+      allow update: if signedIn()
+        && isAdmin(request.auth.uid)
+        && resource.data.role == 'driver'
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.keys().hasAll([
+          'ejeepName',
+          'ejeepRoute',
+          'ejeepDayRange',
+          'ejeepStartTime',
+          'ejeepEndTime'
+        ])
+        && validProfile(request.resource.data);
 
       allow delete: if isOwnDoc(userId);
     }
@@ -147,14 +174,5 @@ service cloud.firestore {
       allow delete: if isOwnDoc(userId);
     }
 
-    match /schedules/{scheduleId} {
-      allow read: if signedIn();
-
-      allow create, update: if signedIn()
-        && isAdmin(request.auth.uid)
-        && validSchedule(request.resource.data);
-
-      allow delete: if signedIn() && isAdmin(request.auth.uid);
-    }
   }
 }
